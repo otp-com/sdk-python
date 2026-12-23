@@ -6,8 +6,9 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **otp_id** | **UUID** |  | 
-**status** | [**Status**](Status.md) |  | 
+**status** | [**Status**](Status.md) | An OTP that was not verified before expires_at reads expired. | 
 **masked_recipient** | **str** | Recipient with the middle digits masked. | 
+**expires_at** | **datetime** | When this OTP expires, so a resume can rebuild its countdown. | 
 **completion** | [**Completion**](Completion.md) | How this OTP completes. \&quot;code\&quot;: the user enters the code and you call POST /otp/verify. \&quot;inbound\&quot;: the user opens action_url and sends the prefilled WhatsApp message; that message approves the OTP, no code is sent. Poll GET /otp/:id or take the otp.approved webhook. | 
 
 ## Example

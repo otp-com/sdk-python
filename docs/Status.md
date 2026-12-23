@@ -1,5 +1,6 @@
 # Status
 
+An OTP that was not verified before expires_at reads expired.
 
 ## Enum
 

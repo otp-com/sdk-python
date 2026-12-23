@@ -6,7 +6,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**get_otp_status**](OTPApi.md#get_otp_status) | **GET** /api/v1/otp/{otp_id} | Fetch the current status of an OTP.
 [**resend_otp**](OTPApi.md#resend_otp) | **POST** /api/v1/otp/resend | Resend a pending OTP, escalating the channel if configured.
-[**send_otp**](OTPApi.md#send_otp) | **POST** /api/v1/otp/send | Start an OTP: routes a channel and dispatches the code.
+[**send_otp**](OTPApi.md#send_otp) | **POST** /api/v1/otp/send | Start an OTP: routes a channel (unless you pin one) and dispatches the code.
 [**verify_otp**](OTPApi.md#verify_otp) | **POST** /api/v1/otp/verify | Verify a code against a pending OTP.
 
 
@@ -169,20 +169,22 @@ Name | Type | Description  | Notes
 |-------------|-------------|------------------|
 **200** | Resend accepted; the OTP may now be on a different channel. |  -  |
 **401** | Missing or invalid API key (also returned for a disabled app or a suspended company). |  -  |
+**402** | The account balance does not cover this send. |  -  |
+**403** | The send was refused by a destination, client IP, app policy or account protection. The error type and message say which. Do not retry. |  -  |
 **404** | OTP not found (the same 404 is returned for an OTP belonging to another company, or to the other environment: a test key addresses only sandbox OTPs and a live key only live ones). |  -  |
 **409** | The OTP cannot be resent (resolved, expired, or out of attempts), or the requested channel is not enabled. |  -  |
 **422** | Request body failed validation. |  -  |
-**429** | Resend cooldown has not elapsed; see the Retry-After header. |  -  |
-**503** | Either routing picked WhatsApp and no active WhatsApp sender is configured (link modes), or the active sender has no approved template (template mode), or the platform is closed for maintenance (see the Retry-After header). |  -  |
+**429** | The resend cooldown has not elapsed, or a rate limit or daily cap is full. When present, the Retry-After header gives the wait. |  -  |
+**503** | Either routing picked or you pinned WhatsApp and no active WhatsApp sender is configured (link modes), or the active sender has no approved template (template mode), or the platform is closed for maintenance (see the Retry-After header). |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **send_otp**
 > OtpResponse send_otp(send_request, idempotency_key=idempotency_key)
 
-Start an OTP: routes a channel and dispatches the code.
+Start an OTP: routes a channel (unless you pin one) and dispatches the code.
 
-Routing picks the channel from the app config. The response tells you how this OTP completes. completion "code": the code was delivered (SMS, email, Telegram, or WhatsApp under the template mode), the user enters it and you call POST /otp/verify. On WhatsApp in a link mode the code is not sent yet: action_url is a wa.me link the user opens to send us a prefilled message; under completion "code" we reply to that message with the code, under completion "inbound" the message itself approves the OTP, there is no code, and you learn the outcome by polling GET /otp/:id or from the otp.approved webhook. Which WhatsApp mode applies is configured per account. Sandbox OTPs always complete with "code": on WhatsApp they still return a sample action_url so you can see the shape, but nothing inbound happens; verify with the sandbox code. Outside sandbox, action_url is null whenever no link is involved.
+Routing picks the channel from the app config, unless the request pins one with channel. The response tells you how this OTP completes. completion "code": the code was delivered (SMS, email, Telegram, or WhatsApp under the template mode), the user enters it and you call POST /otp/verify. On WhatsApp in a link mode the code is not sent yet: action_url is a wa.me link the user opens to send us a prefilled message; under completion "code" we reply to that message with the code, under completion "inbound" the message itself approves the OTP, there is no code, and you learn the outcome by polling GET /otp/:id or from the otp.approved webhook. Which WhatsApp mode applies is configured per account. Sandbox OTPs always complete with "code": on WhatsApp they still return a sample action_url so you can see the shape, but nothing inbound happens; verify with the sandbox code. Outside sandbox, action_url is null whenever no link is involved.
 
 ### Example
 
@@ -219,7 +221,7 @@ with otp_sdk.ApiClient(configuration) as api_client:
     idempotency_key = 'idempotency_key_example' # str | Replay the prior response for a repeated request; a reused key with a different body is a 409. (optional)
 
     try:
-        # Start an OTP: routes a channel and dispatches the code.
+        # Start an OTP: routes a channel (unless you pin one) and dispatches the code.
         api_response = api_instance.send_otp(send_request, idempotency_key=idempotency_key)
         print("The response of OTPApi->send_otp:\n")
         pprint(api_response)
@@ -254,11 +256,14 @@ Name | Type | Description  | Notes
 
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-**201** | OTP created and delivery started. |  -  |
+**201** | OTP created; delivery is started or queued. Follow the outcome through webhooks or GET /otp/{otp_id}. |  -  |
 **401** | Missing or invalid API key (also returned for a disabled app or a suspended company). |  -  |
-**409** | No channel can reach this recipient, or the idempotency key was reused with a different body. |  -  |
+**402** | The account balance does not cover this send. |  -  |
+**403** | The send was refused by a destination, client IP, app policy or account protection. The error type and message say which. Do not retry. |  -  |
+**409** | No channel can reach this recipient, or the channel you pinned is not enabled for this recipient, or the idempotency key was reused with a different body. |  -  |
 **422** | Request body failed validation. |  -  |
-**503** | Either routing picked WhatsApp and no active WhatsApp sender is configured (link modes), or the active sender has no approved template (template mode), or the platform is closed for maintenance (see the Retry-After header). |  -  |
+**429** | A rate limit or daily cap is full. When present, the Retry-After header gives the wait. |  -  |
+**503** | Either routing picked or you pinned WhatsApp and no active WhatsApp sender is configured (link modes), or the active sender has no approved template (template mode), or the platform is closed for maintenance (see the Retry-After header). |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -267,7 +272,7 @@ Name | Type | Description  | Notes
 
 Verify a code against a pending OTP.
 
-matched is true only on the correct code. An OTP with completion "inbound" has no code: while it is pending a verify call never matches and spends an attempt (enough wrong calls fail it); once the inbound message has approved it, any verify call simply reports the approved OTP. Wait for the approval instead.
+matched is true only on the correct code. An expired or failed OTP answers 200 with that status and matched false, not an error. An OTP with completion "inbound" has no code: while it is pending a verify call never matches and spends an attempt (enough wrong calls fail it); once the inbound message has approved it, any verify call simply reports the approved OTP. Wait for the approval instead.
 
 ### Example
 
