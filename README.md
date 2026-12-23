@@ -16,7 +16,7 @@ Requires Python 3.11+. Fully type-annotated, models are Pydantic v2.
 Not on PyPI yet, so install from GitHub:
 
 ```sh
-pip install "otp-sdk @ git+https://github.com/otp-com/sdk-python@v1.3.0"
+pip install "otp-sdk @ git+https://github.com/otp-com/sdk-python@v1.3.1"
 ```
 
 The same line works in `requirements.txt`. Swap the tag for `main` to follow the branch, or for a
@@ -29,8 +29,8 @@ otp-sdk @ git+https://github.com/otp-com/sdk-python@<commit-sha>
 uv and Poetry take the same source:
 
 ```sh
-uv add "otp-sdk @ git+https://github.com/otp-com/sdk-python@v1.3.0"
-poetry add "git+https://github.com/otp-com/sdk-python#v1.3.0"
+uv add "otp-sdk @ git+https://github.com/otp-com/sdk-python@v1.3.1"
+poetry add "git+https://github.com/otp-com/sdk-python#v1.3.1"
 ```
 
 The distribution is `otp-sdk`, the import is `otp_sdk`. Once the package is on PyPI, `pip install
